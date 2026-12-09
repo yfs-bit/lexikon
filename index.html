@@ -34,6 +34,7 @@
   .streak b{font-family:var(--display);font-size:26px;line-height:1}
   .streak span{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft)}
   .subtitle{color:var(--ink-soft);font-size:13.5px;margin-bottom:22px}
+  .daynote{font-size:12px;color:var(--ink-soft);margin:-16px 0 20px;letter-spacing:.01em}
 
   /* nav */
   nav{display:flex;gap:6px;border-bottom:2px solid var(--ink);margin-bottom:26px;flex-wrap:wrap}
@@ -217,6 +218,7 @@
     <div class="streak"><b id="streakNum">0</b><span>day streak</span></div>
   </header>
   <p class="subtitle">Everyday &amp; business English, reviewed on the Ebbinghaus curve.<span id="modeNote"></span></p>
+  <p class="daynote" id="dayNote" title="The study day follows this device's time zone and starts at local midnight."></p>
 
   <nav>
     <button id="tab-today" class="active" onclick="go('today')">Today’s review <span class="due" id="dueBadge" style="display:none">0</span></button>
@@ -248,8 +250,9 @@ let searchTerm = { everyday:'', business:'' };
 let addModule = 'everyday';
 let listMode = 'group';   // 'group' | 'due'
 
-const todayStr = () => new Date().toISOString().slice(0,10);
-const addDays = (dateStr, n) => { const d = new Date(dateStr+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayStr = () => ymd(new Date());   // local calendar day (not UTC)
+const addDays = (dateStr, n) => { const d = new Date(dateStr+'T12:00:00'); d.setDate(d.getDate()+n); return ymd(d); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -293,6 +296,7 @@ async function load(){
   if(!db.words) db.words = [];
   if(!db.checkins) db.checkins = {};
   db.words.forEach(w=>{ if(w.stage>0 && !w.intro) w.intro = w.added || todayStr(); });
+  if(ensureSeq()) await save();
   settings();
 }
 async function save(){
@@ -328,7 +332,7 @@ function newPool(){
   // book order: by group first-appearance, then insertion order
   const pool = db.words.filter(isNew);
   const order = []; db.words.forEach(w=>{ const g=w.group||''; if(!order.includes(g)) order.push(g); });
-  return pool.sort((a,b)=> order.indexOf(a.group||'') - order.indexOf(b.group||'') || a.added.localeCompare(b.added) || a.id.localeCompare(b.id));
+  return pool.sort((a,b)=> order.indexOf(a.group||'') - order.indexOf(b.group||'') || a.added.localeCompare(b.added) || (a.seq||0) - (b.seq||0) || a.id.localeCompare(b.id));
 }
 function todayTargets(){
   const st = settings(), pl = todayPlan();
@@ -467,6 +471,21 @@ function normaliseModule(m){
   m = String(m||'').toLowerCase();
   return (m.startsWith('bus')||m==='work') ? 'business' : 'everyday';
 }
+function nextSeq(){ return db.words.reduce((m,w)=>Math.max(m, w.seq||0), 0) + 1; }
+// one-time migration: the old library had no explicit order, so give every word the
+// order it already has in db.words (insertion order = the order it was imported in).
+function ensureSeq(){
+  let changed = false;
+  if(db.seqVersion !== 1){
+    db.words.forEach((w,i)=>{ w.seq = i + 1; });
+    db.seqVersion = 1;
+    changed = true;
+  }else{
+    let max = db.words.reduce((m,w)=>Math.max(m, w.seq||0), 0);
+    db.words.forEach(w=>{ if(w.seq == null){ w.seq = ++max; changed = true; } });
+  }
+  return changed;
+}
 function addWord(o, updateDup){
   const word = String(o.word||'').trim();
   if(!word) return false;
@@ -493,7 +512,7 @@ function addWord(o, updateDup){
     example: String(o.example||'').trim(),
     source: String(o.source||'').trim(),
     image: cleanImageRef(o.image),
-    module: mod, added: todayStr(), stage: 0, next: todayStr()
+    module: mod, added: todayStr(), stage: 0, next: todayStr(), seq: nextSeq()
   });
   return true;
 }
@@ -736,11 +755,49 @@ const slug = t => 'sec-' + String(t||'other').toLowerCase().replace(/[^a-z0-9\u4
 function jumpTo(id){
   const el = document.getElementById(id);
   if(!el) return;
-  el.scrollIntoView({behavior:'smooth', block:'start'});
+  const target = el.getBoundingClientRect().top + window.scrollY - 12;
+  if(Math.abs(target - window.scrollY) > 2500) window.scrollTo(0, Math.max(0, target));
+  else el.scrollIntoView({behavior:'smooth', block:'start'});
   document.querySelectorAll('.index a.on').forEach(a=>a.classList.remove('on'));
   const link = document.querySelector(`.index a[data-target="${id}"]`); if(link) link.classList.add('on');
   el.classList.add('flashhead'); setTimeout(()=>el.classList.remove('flashhead'), 1200);
 }
+
+/* ---------- local day & time zone (follows the device clock) ---------- */
+function tzLabel(){
+  try{
+    const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'local time';
+    const mins = -new Date().getTimezoneOffset();          // minutes east of UTC
+    const sign = mins >= 0 ? '+' : '−';
+    const a = Math.abs(mins), h = Math.floor(a/60), m = a%60;
+    return `${tz} (UTC${sign}${h}${m ? ':'+String(m).padStart(2,'0') : ''})`;
+  }catch(e){ return 'local time'; }
+}
+function nowHM(){ const d = new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+function dayNoteText(){ return `Today ${todayStr()} ${nowHM()} · ${tzLabel()}`; }
+function updateDayNote(){
+  const el = document.getElementById('dayNote');
+  if(el) el.textContent = dayNoteText();
+}
+let lastDay = todayStr(), lastTz = tzLabel();
+function checkDayChange(){
+  updateDayNote();
+  const t = todayStr(), tz = tzLabel();
+  if(t === lastDay && tz === lastTz) return;
+  const dayChanged = t !== lastDay;
+  lastDay = t; lastTz = tz;
+  if(dayChanged){
+    // midnight passed (or the device's time zone changed the date): start the new day clean
+    session = { queue: [], idx: 0, revealed: false, doneCount: 0, active: false };
+    if(view === 'add') updateDayNote();   // don't wipe a half-pasted import block at midnight
+    else render();
+    toast(`New day (${t}) — today's plan has been reset`);
+  }else{
+    updateDayNote();   // time zone changed but same date: just refresh the label
+  }
+}
+setInterval(checkDayChange, 15000);   // refresh the clock + detect a new day / time zone
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDayChange(); });
 
 /* ---------- rendering ---------- */
 function go(v){ view = v; session.active = false; render(); }
@@ -767,6 +824,7 @@ function nextLabel(w){
 }
 
 function render(){
+  updateDayNote();
   document.getElementById('streakNum').textContent = streak();
   const due = dueWords().length;
   const badge = document.getElementById('dueBadge');
@@ -938,7 +996,7 @@ function buildResults(mod){
     const byGroup = listMode==='group';
     if(byGroup){
       words.sort((a,b)=> chapterSortKey(chapterOf(a)) - chapterSortKey(chapterOf(b))
-        || order.indexOf(a.group||'') - order.indexOf(b.group||'') || a.added.localeCompare(b.added) || a.id.localeCompare(b.id));
+        || order.indexOf(a.group||'') - order.indexOf(b.group||'') || a.added.localeCompare(b.added) || (a.seq||0) - (b.seq||0) || a.id.localeCompare(b.id));
     }else{
       words.sort((a,b)=> a.next.localeCompare(b.next) || a.word.localeCompare(b.word));
     }
@@ -1002,7 +1060,7 @@ function onSearchInput(mod, value){
 
 function renderAdd(){
   return `<h2>Add words</h2>
-  <p class="hint">Add a single word by hand, or paste an import block that Claude prepared from your photo.</p>
+  <p class="hint">Add a single word by hand, or paste an import block that your assistant prepared from your photo.</p>
   <div class="card">
     <form onsubmit="return submitWord(event)">
       <div class="field"><label for="f-word">Word or phrase</label>
@@ -1032,7 +1090,7 @@ function renderAdd(){
 
   <div class="divider">Import from a photo extraction</div>
   <div class="card">
-    <p class="hint" style="margin-bottom:10px">Upload your photo in the chat; Claude will reply with a ready-made JSON block. Paste it here, or use <b>Import from file…</b> for files that include pictures. Words that already exist are updated in place (their review progress is kept). Format:<br>
+    <p class="hint" style="margin-bottom:10px">Upload your photo in the chat; your assistant will reply with a ready-made JSON block. Paste it here, or use <b>Import from file…</b> for files that include pictures. Words that already exist are updated in place (their review progress is kept). Format:<br>
     <code style="font-size:12px">[{"word":"…","phonetic":"/…/","meaning":"…","example":"…","source":"…","chapter":"Ch.1 自然地理","group":"…","module":"everyday|business","image":"data:image/jpeg;base64,… (optional)"}]</code></p>
     <textarea id="importBox" style="min-height:130px;font-family:ui-monospace,monospace;font-size:12.5px" placeholder='[{"word":"leverage","meaning":"to use something to maximum advantage","example":"We can leverage our network.","source":"Email, 12 Aug","module":"business"}]'></textarea>
     <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
@@ -1113,7 +1171,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
    The Lexikon browser extension talks to this page with window.postMessage:
    it sends words saved while browsing and reviews done from the toolbar, and
    receives a read-only mirror of the notebook (for its badge and quick review). */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.3';
 const EXT = { connected: false, timer: null };
 let bootReady;
 function postToExt(msg){
