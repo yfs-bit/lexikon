@@ -17,6 +17,7 @@
     --line:#E4E2DA; --hi:#FFE34D; --hi-soft:#FFF6C7;
     --everyday:#3E7C59; --everyday-soft:#E7F2EC;
     --business:#2C4A7C; --business-soft:#E8EEF8;
+    --tech:#5B3FA8; --tech-soft:#EDE9FF;
     --danger:#B5432F; --ok:#3E7C59;
     --radius:14px;
     --display:'Spectral',Georgia,serif; --body:'Inter',system-ui,sans-serif;
@@ -76,6 +77,7 @@
   .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;padding:3px 9px;border-radius:20px}
   .tag.everyday{background:var(--everyday-soft);color:var(--everyday)}
   .tag.business{background:var(--business-soft);color:var(--business)}
+  .tag.tech{background:var(--tech-soft);color:var(--tech)}
   .tag.group{background:var(--hi-soft);color:#7a5d00;text-transform:none;letter-spacing:0;font-weight:600}
   .grouphead{display:flex;align-items:baseline;gap:8px;margin:22px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
   .grouphead:first-of-type{margin-top:4px}
@@ -163,11 +165,12 @@
     padding:10px 12px;font:400 14.5px var(--body);color:var(--ink)}
   input:focus,textarea:focus,select:focus{outline:2px solid var(--business);outline-offset:1px;border-color:var(--business)}
   textarea{resize:vertical;min-height:70px}
-  .modpick{display:flex;gap:8px}
-  .modpick button{flex:1;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);
+  .modpick{display:flex;gap:8px;flex-wrap:wrap}
+  .modpick button{flex:1;min-width:96px;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);
     font:600 13.5px var(--body);color:var(--ink-soft);cursor:pointer}
   .modpick button.sel-everyday{border-color:var(--everyday);background:var(--everyday-soft);color:var(--everyday)}
   .modpick button.sel-business{border-color:var(--business);background:var(--business-soft);color:var(--business)}
+  .modpick button.sel-tech{border-color:var(--tech);background:var(--tech-soft);color:var(--tech)}
 
   .searchbar{margin-bottom:14px}
   .empty{border:1.5px dashed var(--line);border-radius:var(--radius);padding:40px 20px;text-align:center;color:var(--ink-soft)}
@@ -178,6 +181,24 @@
     text-transform:uppercase;letter-spacing:.08em}
   .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
   .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+  .modgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+  .modcard{appearance:none;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:13px 14px;cursor:pointer;font-family:var(--body);color:var(--ink);min-width:0}
+  .modcard:hover{border-color:var(--ink-soft)}
+  .modcard.active{outline:2px solid var(--ink);outline-offset:1px}
+  .modcard .mn{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft)}
+  .modcard .big{font-family:var(--display);font-size:28px;line-height:1.05;margin:3px 0 1px}
+  .modcard .big small{font:500 10.5px var(--body);text-transform:none;letter-spacing:0;color:var(--ink-soft);margin-left:4px}
+  .modcard .prog{font-size:11px;color:var(--ink-soft);line-height:1.35;margin-top:3px}
+  .modcard .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:6px}
+  .modcard .bar i{display:block;height:100%;border-radius:2px;background:var(--ink)}
+  .modcard.t-everyday .bar i{background:var(--everyday)}
+  .modcard.t-business .bar i{background:var(--business)}
+  .modcard.t-tech .bar i{background:var(--tech)}
+  .planhead{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .planhead b{font-family:var(--display);font-size:16px}
+  .planhead span{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft)}
+  @media(max-width:560px){.modgrid{grid-template-columns:1fr}}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:center}
   .stat b{font-family:var(--display);font-size:24px;display:block}
   .stat span{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft)}
@@ -217,13 +238,14 @@
     </div>
     <div class="streak"><b id="streakNum">0</b><span>day streak</span></div>
   </header>
-  <p class="subtitle">Everyday &amp; business English, reviewed on the Ebbinghaus curve.<span id="modeNote"></span></p>
+  <p class="subtitle">Everyday, business &amp; AI/computer English, reviewed on the Ebbinghaus curve.<span id="modeNote"></span></p>
   <p class="daynote" id="dayNote" title="The study day follows this device's time zone and starts at local midnight."></p>
 
   <nav>
     <button id="tab-today" class="active" onclick="go('today')">Today’s review <span class="due" id="dueBadge" style="display:none">0</span></button>
     <button id="tab-everyday" onclick="go('everyday')">Everyday</button>
     <button id="tab-business" onclick="go('business')">Business</button>
+    <button id="tab-tech" onclick="go('tech')">AI &amp; Tech</button>
     <button id="tab-add" onclick="go('add')">Add words</button>
   </nav>
 
@@ -246,9 +268,10 @@ const STORE_KEY = 'lexikon-data-v1';
 let db = { words: [], checkins: {} };
 let view = 'today';
 let session = { queue: [], idx: 0, revealed: false, doneCount: 0, active: false };
-let searchTerm = { everyday:'', business:'' };
+let searchTerm = { everyday:'', business:'', tech:'' };
 let addModule = 'everyday';
 let listMode = 'group';   // 'group' | 'due'
+let todayMod = null;      // which module's plan the Today page shows
 
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const todayStr = () => ymd(new Date());   // local calendar day (not UTC)
@@ -296,8 +319,10 @@ async function load(){
   if(!db.words) db.words = [];
   if(!db.checkins) db.checkins = {};
   db.words.forEach(w=>{ if(w.stage>0 && !w.intro) w.intro = w.added || todayStr(); });
-  if(ensureSeq()) await save();
-  settings();
+  let changed = ensureSeq();
+  if(ensureModuleSettings()) changed = true;
+  if(ensurePlans()) changed = true;
+  if(changed) await save();
 }
 async function save(){
   try{ await store.set(STORE_KEY, JSON.stringify(db)); }
@@ -313,53 +338,98 @@ function streak(){
   return s;
 }
 
-/* ---------- daily plan (Ebbinghaus with a controlled intake) ----------
-   A word is NEW until it has been shown once (w.intro is set on first sight).
-   Each day: all LEARNED words that are due (oldest overdue first, up to a soft cap)
-   + a fixed number of NEW words. New words are introduced in book order, grouped by topic,
-   so related words are learned together. Both numbers can be flexed for the day. */
-const DEFAULT_SETTINGS = { newPerDay: 15, reviewCap: 80 };
-function settings(){ if(!db.settings) db.settings = {...DEFAULT_SETTINGS}; return db.settings; }
-function todayPlan(){
-  const t = todayStr();
-  if(!db.plan || db.plan.date !== t) db.plan = { date: t, newExtra: 0, reviewExtra: 0, introduced: 0, reviewed: 0 };
-  return db.plan;
+/* ---------- daily plan, per module ----------
+   The Ebbinghaus scheduling itself is unchanged. What changes is the plan:
+   each module (everyday / business / tech) has its own new-word target, review cap,
+   and today's introduced/reviewed counters. A word is NEW until w.intro is set. */
+const DEFAULT_MODULE_SETTINGS = {
+  everyday: { newPerDay: 15, reviewCap: 80 },
+  business: { newPerDay: 10, reviewCap: 60 },
+  tech:     { newPerDay: 10, reviewCap: 60 }
+};
+function ensureModuleSettings(){
+  let changed = false;
+  const old = db.settings;
+  if(!old || typeof old.newPerDay === 'number'){
+    const legacy = old || {};
+    const np = Number(legacy.newPerDay), rc = Number(legacy.reviewCap);
+    db.settings = {
+      everyday: { newPerDay: Number.isFinite(np) ? Math.max(0, np) : 15, reviewCap: Number.isFinite(rc) ? Math.max(0, rc) : 80 },
+      business: { ...DEFAULT_MODULE_SETTINGS.business },
+      tech:     { ...DEFAULT_MODULE_SETTINGS.tech }
+    };
+    changed = true;
+  }
+  for(const m of MODULE_ORDER){
+    if(!db.settings[m] || typeof db.settings[m].newPerDay !== 'number' || typeof db.settings[m].reviewCap !== 'number'){
+      db.settings[m] = { ...DEFAULT_MODULE_SETTINGS[m], ...(db.settings[m] || {}) };
+      changed = true;
+    }
+  }
+  return changed;
 }
+function moduleSettings(mod){ ensureModuleSettings(); return db.settings[mod]; }
+
+function freshPlan(){
+  return { date: todayStr(), newExtra: 0, reviewExtra: 0, introduced: 0, reviewed: 0 };
+}
+function ensurePlans(){
+  let changed = false;
+  if(!db.plans){
+    db.plans = {};
+    if(db.plan){ db.plans.everyday = db.plan; }
+    delete db.plan;
+    changed = true;
+  }
+  for(const m of MODULE_ORDER){
+    if(!db.plans[m] || db.plans[m].date !== todayStr()){
+      db.plans[m] = freshPlan();
+      changed = true;
+    }
+  }
+  return changed;
+}
+function todayPlan(mod){ ensurePlans(); return db.plans[mod]; }
+
 const isNew = w => !w.intro;
-const dueReviews = () => db.words.filter(w => !isNew(w) && w.next <= todayStr())
-  .sort((a,b)=> a.next.localeCompare(b.next) || a.stage - b.stage);
-function newPool(){
-  // book order: by group first-appearance, then insertion order
-  const pool = db.words.filter(isNew);
+const wordsOf = mod => db.words.filter(w => w.module === mod);
+function dueReviews(mod){
+  return wordsOf(mod).filter(w => !isNew(w) && w.next <= todayStr())
+    .sort((a,b)=> a.next.localeCompare(b.next) || a.stage - b.stage);
+}
+function newPool(mod){
+  // book / screenshot order: by group first-appearance, then insertion order
+  const pool = wordsOf(mod).filter(isNew);
   const order = []; db.words.forEach(w=>{ const g=w.group||''; if(!order.includes(g)) order.push(g); });
   return pool.sort((a,b)=> order.indexOf(a.group||'') - order.indexOf(b.group||'') || a.added.localeCompare(b.added) || (a.seq||0) - (b.seq||0) || a.id.localeCompare(b.id));
 }
-function todayTargets(){
-  const st = settings(), pl = todayPlan();
+function todayTargets(mod){
+  const st = moduleSettings(mod), pl = todayPlan(mod);
   return {
     newTarget: Math.max(0, st.newPerDay + pl.newExtra),
     reviewCap: Math.max(0, st.reviewCap + pl.reviewExtra)
   };
 }
-// what remains for today
-function todayWork(){
-  const {newTarget, reviewCap} = todayTargets();
-  const pl = todayPlan();
-  const rev = dueReviews();
+// what remains for today in one module
+function todayWork(mod){
+  const {newTarget, reviewCap} = todayTargets(mod);
+  const pl = todayPlan(mod);
+  const rev = dueReviews(mod);
   const revTake = rev.slice(0, Math.max(0, reviewCap - pl.reviewed));
   const revDeferred = rev.length - revTake.length;
-  const pool = newPool();
+  const pool = newPool(mod);
   const newTake = pool.slice(0, Math.max(0, newTarget - pl.introduced));
   const newWaiting = pool.length - newTake.length;
   return { revTake, revDeferred, newTake, newWaiting, rev, pool };
 }
-const dueWords = () => { const w = todayWork(); return [...w.revTake, ...w.newTake]; };
+const dueWords = mod => { const w = todayWork(mod); return [...w.revTake, ...w.newTake]; };
+const totalDue = () => MODULE_ORDER.reduce((n,m)=> n + dueWords(m).length, 0);
 
-/* projection: simulate the coming days with current settings */
-function projectLoad(days){
-  const st = settings();
+/* projection: simulate the coming days for one module */
+function projectLoad(days, mod){
+  const st = moduleSettings(mod);
   const t = todayStr();
-  const sim = db.words.map(w=>({ intro: !!w.intro, stage: w.stage, next: w.next }));
+  const sim = wordsOf(mod).map(w=>({ intro: !!w.intro, stage: w.stage, next: w.next }));
   const out = [];
   let d = t;
   for(let i=0;i<days;i++){
@@ -370,36 +440,47 @@ function projectLoad(days){
     for(const w of sim){
       if(!w.intro && news < st.newPerDay){ w.intro = true; news++; w.next = addDays(d, INTERVALS[0]); w.stage = 1; }
     }
-    // words that have reached the top of the curve are "mastered" and drop out
     out.push({ date: d, reviews: Math.min(reviews, st.reviewCap), news });
     d = addDays(d,1);
   }
   return out;
 }
-function suggestTargets(){
-  const backlog = newPool().length;
+function suggestTargets(mod){
+  const backlog = newPool(mod).length;
   let n = 10;
   if(backlog > 200) n = 25; else if(backlog > 100) n = 20; else if(backlog > 40) n = 15; else if(backlog > 15) n = 10; else n = Math.max(5, backlog);
   return { newPerDay: n, reviewCap: Math.max(40, n * 5) };
 }
-async function setNewPerDay(v){ settings().newPerDay = Math.max(0, v); await save(); session.active=false; render(); }
-async function setReviewCap(v){ settings().reviewCap = Math.max(0, v); await save(); session.active=false; render(); }
-async function flexToday(kind, delta){
-  const pl = todayPlan();
+async function setNewPerDay(mod, v){ moduleSettings(mod).newPerDay = Math.max(0, v); await save(); session.active=false; render(); }
+async function setReviewCap(mod, v){ moduleSettings(mod).reviewCap = Math.max(0, v); await save(); session.active=false; render(); }
+async function flexToday(mod, kind, delta){
+  const pl = todayPlan(mod);
   if(kind==='new') pl.newExtra += delta; else pl.reviewExtra += delta;
   await save(); session.active=false; render();
 }
-async function applySuggested(){ const sg = suggestTargets(); Object.assign(settings(), sg); await save(); session.active=false; render(); toast(`Plan set: ${sg.newPerDay} new words/day`); }
+async function applySuggested(mod){
+  const sg = suggestTargets(mod); Object.assign(moduleSettings(mod), sg);
+  await save(); session.active=false; render();
+  toast(`${moduleLabel(mod)} plan set: ${sg.newPerDay} new words/day`);
+}
 
 /* ---------- review logic ---------- */
-function startSession(){
-  session = { queue: dueWords().map(w=>w.id), idx:0, revealed:false, doneCount:0, active:true };
+function startSession(mod){
+  session = { queue: dueWords(mod).map(w=>w.id), idx:0, revealed:false, doneCount:0, active:true, module:mod };
+}
+async function maybeCheckin(){
+  const pending = MODULE_ORDER.some(m=>{
+    const w = todayWork(m);
+    return w.revTake.length>0 || w.newTake.length>0;
+  });
+  if(!pending) await checkin();
 }
 async function grade(remembered){
   const id = session.queue[session.idx];
   const w = db.words.find(x=>x.id===id);
-  const pl = todayPlan();
   if(w){
+    const wmod = MODULE_ORDER.includes(w.module) ? w.module : 'everyday';
+    const pl = todayPlan(wmod);
     if(remembered){
       const iv = INTERVALS[Math.min(w.stage, INTERVALS.length-1)];
       w.next = addDays(todayStr(), iv);
@@ -417,12 +498,16 @@ async function grade(remembered){
   }
   if(session.idx >= session.queue.length) session.idx = 0;
   session.revealed = false;
-  if(session.queue.length === 0){ await checkin(); }
+  if(session.queue.length === 0){ await maybeCheckin(); }
   await save();
   render();
 }
 function markIntro(w){
-  if(isNew(w)){ w.intro = todayStr(); todayPlan().introduced++; }
+  if(isNew(w)){
+    w.intro = todayStr();
+    const wmod = MODULE_ORDER.includes(w.module) ? w.module : 'everyday';
+    todayPlan(wmod).introduced++;
+  }
 }
 async function checkin(){
   const t = todayStr();
@@ -467,8 +552,11 @@ function historyLabel(){
 }
 
 /* ---------- CRUD ---------- */
+const MODULE_ORDER = ['everyday','business','tech'];
+const moduleLabel = m => m==='business' ? 'Business' : (m==='tech' ? 'AI & Tech' : 'Everyday');
 function normaliseModule(m){
-  m = String(m||'').toLowerCase();
+  m = String(m||'').toLowerCase().trim();
+  if(m==='tech' || m==='ai' || m==='it' || m.startsWith('tech') || m.startsWith('ai ') || m.startsWith('computer') || m.startsWith('computing')) return 'tech';
   return (m.startsWith('bus')||m==='work') ? 'business' : 'everyday';
 }
 function nextSeq(){ return db.words.reduce((m,w)=>Math.max(m, w.seq||0), 0) + 1; }
@@ -507,7 +595,7 @@ function addWord(o, updateDup){
     id: uid(), word,
     phonetic: String(o.phonetic||'').trim(),
     group: String(o.group||'').trim(),
-    chapter: String(o.chapter||'').trim(),
+    chapter: String(o.chapter||'').trim() || (mod==='tech' ? 'AI & Computing' : ''),
     meaning: String(o.meaning||'').trim(),
     example: String(o.example||'').trim(),
     source: String(o.source||'').trim(),
@@ -526,8 +614,10 @@ async function removeWord(id){
 async function moveWord(id){
   const w = db.words.find(x=>x.id===id);
   if(w){ await snapshot(`Moved “${w.word}”`);
-    w.module = w.module==='everyday' ? 'business' : 'everyday'; await save(); render();
-    toast('Moved to '+w.module); }
+    const i = MODULE_ORDER.indexOf(w.module);
+    w.module = MODULE_ORDER[(i+1) % MODULE_ORDER.length];
+    await save(); render();
+    toast('Moved to '+moduleLabel(w.module)); }
 }
 
 /* ---------- import / export ---------- */
@@ -545,7 +635,8 @@ async function importJSON(){
       const restoredPics = await restorePictures(arr.pictures);
       if(full){
         await snapshot('Restore full backup');
-        db = { words: arr.words, checkins: arr.checkins || {}, settings: arr.settings || undefined };
+        db = { words: arr.words, checkins: arr.checkins || {}, settings: arr.settings || undefined, plans: arr.plans || undefined };
+        ensureModuleSettings(); ensurePlans();
         await save(); box.value=''; session.active=false; toast(`Restored ${db.words.length} words with progress`+(restoredPics?` and ${restoredPics} picture${restoredPics===1?'':'s'}`:'')); go('today'); return;
       }
       arr = arr.words;   // user chose Cancel: fall through and merge the words only (as new entries)
@@ -580,7 +671,7 @@ async function exportJSON(){
     const id = picIdOf(w.image);
     if(id && !pictures[id]){ try{ const d = await picGet(id); if(d) pictures[id] = d; }catch(e){} }
   }
-  const payload = { app:'lexikon', exported: new Date().toISOString(), words: db.words, checkins: db.checkins, settings: db.settings||null, pictures };
+  const payload = { app:'lexikon', exported: new Date().toISOString(), words: db.words, checkins: db.checkins, settings: db.settings||null, plans: db.plans||null, pictures };
   const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -800,7 +891,15 @@ setInterval(checkDayChange, 15000);   // refresh the clock + detect a new day / 
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDayChange(); });
 
 /* ---------- rendering ---------- */
-function go(v){ view = v; session.active = false; render(); }
+function go(v){
+  if(v==='add' && MODULE_ORDER.includes(view)) addModule = view;
+  view = v; session.active = false; render();
+}
+function selectToday(mod){
+  todayMod = mod;
+  session.active = false;
+  render();
+}
 function toast(msg){
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -826,14 +925,14 @@ function nextLabel(w){
 function render(){
   updateDayNote();
   document.getElementById('streakNum').textContent = streak();
-  const due = dueWords().length;
+  const due = totalDue();
   const badge = document.getElementById('dueBadge');
   badge.style.display = due? 'inline-block':'none';
   badge.textContent = due;
-  ['today','everyday','business','add'].forEach(t=>{
+  ['today','everyday','business','tech','add'].forEach(t=>{
     document.getElementById('tab-'+t).classList.toggle('active', view===t);
   });
-  document.body.classList.toggle('wide', view==='everyday' || view==='business');
+  document.body.classList.toggle('wide', view==='everyday' || view==='business' || view==='tech');
   const m = document.getElementById('main');
   if(view==='today') m.innerHTML = renderToday();
   else if(view==='add') m.innerHTML = renderAdd();
@@ -842,74 +941,94 @@ function render(){
   hydratePics(m);
 }
 
+function moduleCard(m){
+  const all = wordsOf(m);
+  const work = todayWork(m);
+  const t = todayTargets(m), pl = todayPlan(m);
+  const pct = t.reviewCap ? Math.min(100, Math.round(pl.reviewed / t.reviewCap * 100)) : 0;
+  return `<button class="modcard t-${m} ${m===todayMod?'active':''}" onclick="selectToday('${m}')" aria-pressed="${m===todayMod}">
+    <span class="mn">${moduleLabel(m)}</span>
+    <div class="big">${work.rev.length}<small>due</small></div>
+    <div class="prog">${all.length} words · ${work.pool.length} new waiting</div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="prog">${pl.reviewed}/${t.reviewCap} reviews · ${pl.introduced}/${t.newTarget} new today</div>
+  </button>`;
+}
+
 function renderToday(){
   const total = db.words.length;
-  const mastered = db.words.filter(w=>w.stage>=INTERVALS.length).length;
-  const work = todayWork();
-  const {newTarget, reviewCap} = todayTargets();
-  const st = settings(), pl = todayPlan();
-  const learned = db.words.filter(w=>!isNew(w)).length;
-
-  const stats = `<div class="statgrid">
-    <div class="stat"><b>${total}</b><span>words</span></div>
-    <div class="stat"><b>${work.rev.length}</b><span>reviews due</span></div>
-    <div class="stat"><b>${work.pool.length}</b><span>new waiting</span></div>
-  </div>`;
-
+  if(!MODULE_ORDER.includes(todayMod)) todayMod = MODULE_ORDER.find(m=>dueWords(m).length) || 'everyday';
   if(total===0){
-    return stats + `<div class="empty"><p style="font-family:var(--display);font-size:19px;font-weight:700;margin-bottom:6px">Your notebook is empty</p>
-    <p>Add your first words in <b>Add words</b> — or upload a photo of an email or vocabulary book in the chat and paste the import block here.</p></div>`;
+    return `<div class="empty"><p style="font-family:var(--display);font-size:19px;font-weight:700;margin-bottom:6px">Your notebook is empty</p>
+    <p>Add your first words in <b>Add words</b> — or upload a photo in the chat and paste the import block here.</p></div>`;
   }
 
-  // ---- plan bar (always visible above the deck) ----
-  const proj = projectLoad(14);
-  const peak = Math.max(...proj.map(p=>p.reviews+p.news));
+  const modGrid = `<div class="modgrid">${MODULE_ORDER.map(moduleCard).join('')}</div>`;
+  const work = todayWork(todayMod);
+  const {newTarget, reviewCap} = todayTargets(todayMod);
+  const st = moduleSettings(todayMod), pl = todayPlan(todayMod);
+  const proj = projectLoad(14, todayMod);
+  const peak = Math.max(1, ...proj.map(p=>p.reviews+p.news));
   const daysToClear = st.newPerDay>0 ? Math.ceil(work.pool.length / st.newPerDay) : null;
-  const sg = suggestTargets();
+  const sg = suggestTargets(todayMod);
   const suggestLine = (sg.newPerDay!==st.newPerDay)
-    ? `<span class="sortlink" onclick="applySuggested()">Suggested for your backlog: ${sg.newPerDay} new/day</span>` : `Suggested pace for your backlog ✓`;
+    ? `<span class="sortlink" onclick="applySuggested('${todayMod}')">Suggested for this backlog: ${sg.newPerDay} new/day</span>`
+    : `Suggested pace for this backlog ✓`;
   const planBar = `<div class="plan">
+    <div class="planhead"><b>${moduleLabel(todayMod)}</b><span>today’s plan</span></div>
     <div class="planrow">
       <div class="planitem">
         <span class="planlbl">New words today</span>
-        <div class="stepper"><button onclick="flexToday('new',-5)" ${newTarget<=0?'disabled':''}>−</button><b>${newTarget}</b><button onclick="flexToday('new',5)">+</button></div>
+        <div class="stepper"><button onclick="flexToday('${todayMod}','new',-5)" ${newTarget<=0?'disabled':''}>−</button><b>${newTarget}</b><button onclick="flexToday('${todayMod}','new',5)">+</button></div>
         <span class="plansub">${pl.introduced} shown · ${work.newWaiting} waiting</span>
       </div>
       <div class="planitem">
         <span class="planlbl">Reviews today (cap)</span>
-        <div class="stepper"><button onclick="flexToday('review',-10)" ${reviewCap<=0?'disabled':''}>−</button><b>${reviewCap}</b><button onclick="flexToday('review',10)">+</button></div>
+        <div class="stepper"><button onclick="flexToday('${todayMod}','review',-10)" ${reviewCap<=0?'disabled':''}>−</button><b>${reviewCap}</b><button onclick="flexToday('${todayMod}','review',10)">+</button></div>
         <span class="plansub">${pl.reviewed} done${work.revDeferred?` · <span style="color:var(--danger)">${work.revDeferred} deferred to tomorrow</span>`:''}</span>
       </div>
     </div>
     <div class="planfoot">
-      <span>Default pace: <span class="sortlink" onclick="askPrompt('New words per day',${st.newPerDay}).then(v=>{ if(v!==null) setNewPerDay(parseInt(v)||0) })">${st.newPerDay} new/day</span> · <span class="sortlink" onclick="askPrompt('Review cap per day',${st.reviewCap}).then(v=>{ if(v!==null) setReviewCap(parseInt(v)||0) })">cap ${st.reviewCap}</span> · ${suggestLine}</span>
+      <span>Default pace for ${moduleLabel(todayMod)}: <span class="sortlink" onclick="askPrompt('New words per day — ${moduleLabel(todayMod)}',${st.newPerDay}).then(v=>{ if(v!==null) setNewPerDay('${todayMod}',parseInt(v)||0) })">${st.newPerDay} new/day</span> · <span class="sortlink" onclick="askPrompt('Review cap per day — ${moduleLabel(todayMod)}',${st.reviewCap}).then(v=>{ if(v!==null) setReviewCap('${todayMod}',parseInt(v)||0) })">cap ${st.reviewCap}</span> · ${suggestLine}</span>
       <span>${daysToClear!==null && work.pool.length ? `Backlog clears in ${daysToClear} day${daysToClear===1?'':'s'} · ` : ''}next 2 weeks peak ≈ ${peak} cards/day</span>
     </div>
-    <div class="spark" title="Projected cards per day, next 14 days">${proj.map(p=>`<i style="height:${Math.max(4, Math.round((p.reviews+p.news)/Math.max(peak,1)*36))}px" title="${p.date}: ${p.reviews} reviews + ${p.news} new"></i>`).join('')}</div>
+    <div class="spark" title="Projected cards per day, next 14 days — ${moduleLabel(todayMod)}">${proj.map(p=>`<i style="height:${Math.max(4, Math.round((p.reviews+p.news)/peak*36))}px" title="${p.date}: ${p.reviews} reviews + ${p.news} new"></i>`).join('')}</div>
   </div>`;
 
-  const nothingLeft = (work.revTake.length===0 && work.newTake.length===0) || (session.active && session.queue.length===0);
+  const nothingLeft = (work.revTake.length===0 && work.newTake.length===0) || (session.active && session.module===todayMod && session.queue.length===0);
   if(nothingLeft){
     const checked = db.checkins[todayStr()];
+    const others = MODULE_ORDER.filter(m=>m!==todayMod && dueWords(m).length>0);
+    const allDone = others.length===0;
+    const otherBtns = others.map(m=>`<button class="btn ghost" onclick="selectToday('${m}')">${moduleLabel(m)} · ${dueWords(m).length} left</button>`).join('');
     const more = (work.revDeferred || work.newWaiting)
       ? `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
-          ${work.revDeferred?`<button class="btn ghost" onclick="flexToday('review',10)">Do 10 more reviews</button>`:''}
-          ${work.newWaiting?`<button class="btn ghost" onclick="flexToday('new',5)">Learn 5 more new words</button>`:''}
+          ${work.revDeferred?`<button class="btn ghost" onclick="flexToday('${todayMod}','review',10)">Do 10 more reviews</button>`:''}
+          ${work.newWaiting?`<button class="btn ghost" onclick="flexToday('${todayMod}','new',5)">Learn 5 more new words</button>`:''}
          </div>` : '';
-    return stats + planBar + `<div class="card done-panel">
-      <div class="big">${checked ? 'Today’s plan complete ✓' : 'Nothing scheduled today'}</div>
-      <p>${checked ? `You reviewed ${pl.reviewed} and met ${pl.introduced} new words. Your streak is safe — come back tomorrow, or push a little further:` : 'No words are due, but you can still log the day to keep your streak.'}</p>
-      ${checked ? more : '<button class="btn primary" onclick="manualCheckin()">Check in for today</button>'}
+    const emptyMod = wordsOf(todayMod).length===0;
+    const title = emptyMod ? `No words in ${moduleLabel(todayMod)} yet`
+                : allDone ? (checked ? 'Today’s plan complete ✓' : 'All modules done')
+                : `${moduleLabel(todayMod)} done ✓`;
+    const sub = emptyMod ? 'Add words in Add words, or switch to another module.'
+              : allDone ? (checked ? `You reviewed ${pl.reviewed} and met ${pl.introduced} new words in ${moduleLabel(todayMod)}. Your streak is safe — come back tomorrow, or push a little further:` : 'All three modules are clear — check in to keep the streak.')
+              : 'This module is clear. Other modules still have work:';
+    return modGrid + planBar + `<div class="card done-panel">
+      <div class="big">${title}</div>
+      <p>${sub}</p>
+      ${otherBtns?`<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px">${otherBtns}</div>`:''}
+      ${allDone && !checked ? '<button class="btn primary" onclick="manualCheckin()">Check in for today</button>' : ''}
+      ${checked ? more : ''}
     </div>`;
   }
-  if(!session.active) startSession();
+  if(!session.active || session.module!==todayMod) startSession(todayMod);
   const w = db.words.find(x=>x.id===session.queue[session.idx]);
   if(!w){ session.active=false; return renderToday(); }
   const wasNew = isNew(w);
   if(wasNew){ markIntro(w); save(); }
   const remaining = session.queue.length;
-  return stats + planBar + `<div class="flash">
-    <span class="tag ${wasNew?'group':w.module}">${wasNew?'✦ new word':w.module}${w.group?` · ${esc(w.group)}`:''}</span>
+  return modGrid + planBar + `<div class="flash">
+    <span class="tag ${wasNew?'group':w.module}">${wasNew?'✦ new word':moduleLabel(w.module)}${w.group?` · ${esc(w.group)}`:''}</span>
     <span class="count">${remaining} left</span>
     <span class="word">${esc(w.word)}</span>
     <div class="saybar">
@@ -932,7 +1051,7 @@ function renderToday(){
     <div class="curvebar">${stageDots(w.stage)}</div>
   </div>
   <p class="voice-note">${esc(voiceLabel())} · Listen first, say it aloud, then reveal to compare.</p>
-  <p class="footer-note">Reviews come first (oldest overdue at the front), then today’s new words. Remembered words move up the curve (1 → 2 → 4 → 7 → 15 → 30 → 60 days); forgotten words slide back and repeat at the end of today’s deck.</p>`;
+  <p class="footer-note">Each module has its own daily plan. Reviews come first (oldest overdue at the front), then today’s new words; remembered words move up the curve (1 → 2 → 4 → 7 → 15 → 30 → 60 days), forgotten words slide back and repeat at the end of today’s deck.</p>`;
 }
 function reveal(){ session.revealed = true; render(); }
 async function manualCheckin(){ await checkin(); render(); toast('Checked in — streak +1'); }
@@ -941,7 +1060,7 @@ function renderList(mod){
   const all = db.words.filter(w=>w.module===mod);
   const byGroup = listMode==='group';
   const order = []; all.forEach(w=>{ const g=w.group||''; if(!order.includes(g)) order.push(g); });
-  const title = mod==='everyday' ? 'Everyday language' : 'Business language';
+  const title = mod==='everyday' ? 'Everyday language' : (mod==='business' ? 'Business language' : 'AI & Computing');
 
   // ---- master index (sidebar) : chapters → groups, with counts, built from ALL words in the module ----
   const tree = new Map();
@@ -1003,7 +1122,7 @@ function buildResults(mod){
   }
   const byGroup = !searching && listMode==='group';
   if(words.length===0){
-    return `<div class="empty">${q?`No words matching “${esc(q)}”.`:'No words here yet.'}</div>`;
+    return `<div class="empty">${q?`No words matching “${esc(q)}”.`:(mod==='tech'?'No AI & computing words yet — send a screenshot in the chat and import the JSON block here.':'No words here yet.')}</div>`;
   }
   let h = '';
   if(searching){
@@ -1033,12 +1152,12 @@ function buildResults(mod){
           ${w.source?`<div class="source">Source: ${esc(w.source)} · added ${w.added}</div>`:`<div class="source">Added ${w.added}</div>`}
         </div>
         <div class="rowbtns">
-          <button class="iconbtn" onclick="moveWord('${w.id}')" title="Move to the other module">Move</button>
+          <button class="iconbtn" onclick="moveWord('${w.id}')" title="Move to the next module">Move</button>
           <button class="iconbtn danger" onclick="askConfirm('Remove “${esc(w.word)}”?',{okLabel:'Delete',danger:true}).then(ok=>{ if(ok) removeWord('${w.id}') })">Delete</button>
         </div>
       </div>
       <div class="meta">
-        <span class="tag ${w.module}">${w.module}</span>${w.group?`<span class="tag group">${esc(w.group)}</span>`:''}
+        <span class="tag ${w.module}">${moduleLabel(w.module)}</span>${w.group?`<span class="tag group">${esc(w.group)}</span>`:''}
         ${stageDots(w.stage)}
         ${nextLabel(w)}
       </div>
@@ -1066,7 +1185,7 @@ function renderAdd(){
       <div class="field"><label for="f-word">Word or phrase</label>
         <input type="text" id="f-word" required placeholder="e.g. to touch base"></div>
       <div class="field"><label for="f-chapter">Chapter / master category (optional)</label>
-        <input type="text" id="f-chapter" list="chapterlist" placeholder="e.g. Ch.1 自然地理"><datalist id="chapterlist">${BOOK_CHAPTERS.map(c=>`<option value="${esc(chapterLabel(c[0]))}">`).join('')}</datalist></div>
+        <input type="text" id="f-chapter" list="chapterlist" placeholder="e.g. Ch.1 自然地理 / AI & Computing"><datalist id="chapterlist">${BOOK_CHAPTERS.map(c=>`<option value="${esc(chapterLabel(c[0]))}">`).join('')}<option value="AI & Computing"></datalist></div>
       <div class="field"><label for="f-group">Topic group (optional)</label>
         <input type="text" id="f-group" list="grouplist" placeholder="e.g. Earth's structure"><datalist id="grouplist">${[...new Set(db.words.map(w=>w.group).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div>
       <div class="field"><label for="f-phonetic">Phonetic transcription (optional)</label>
@@ -1083,6 +1202,7 @@ function renderAdd(){
         <div class="modpick">
           <button type="button" id="pick-everyday" onclick="addModule='everyday';syncModPick()">Everyday</button>
           <button type="button" id="pick-business" onclick="addModule='business';syncModPick()">Business</button>
+          <button type="button" id="pick-tech" onclick="addModule='tech';syncModPick()">AI &amp; Tech</button>
         </div></div>
       <button class="btn primary" type="submit">Save word</button>
     </form>
@@ -1091,7 +1211,7 @@ function renderAdd(){
   <div class="divider">Import from a photo extraction</div>
   <div class="card">
     <p class="hint" style="margin-bottom:10px">Upload your photo in the chat; your assistant will reply with a ready-made JSON block. Paste it here, or use <b>Import from file…</b> for files that include pictures. Words that already exist are updated in place (their review progress is kept). Format:<br>
-    <code style="font-size:12px">[{"word":"…","phonetic":"/…/","meaning":"…","example":"…","source":"…","chapter":"Ch.1 自然地理","group":"…","module":"everyday|business","image":"data:image/jpeg;base64,… (optional)"}]</code></p>
+    <code style="font-size:12px">[{"word":"…","phonetic":"/…/","meaning":"…","example":"…","source":"…","chapter":"Ch.1 自然地理","group":"…","module":"everyday|business|tech","image":"data:image/jpeg;base64,… (optional)"}]</code></p>
     <textarea id="importBox" style="min-height:130px;font-family:ui-monospace,monospace;font-size:12.5px" placeholder='[{"word":"leverage","meaning":"to use something to maximum advantage","example":"We can leverage our network.","source":"Email, 12 Aug","module":"business"}]'></textarea>
     <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
       <button class="btn primary" onclick="importJSON()">Import pasted text</button>
@@ -1116,17 +1236,20 @@ async function initialiseApp(){
   if(!await askConfirm(`Initialise the app? This deletes ${n} word${n===1?'':'s'} and your check-in history. (You can undo this with Revert.)`, {okLabel:'Initialise', danger:true})) return;
   await snapshot('Initialise');
   db = { words: [], checkins: {} };
-  session = { queue: [], idx: 0, revealed: false, doneCount: 0, active: false };
-  searchTerm = { everyday:'', business:'' };
+  ensureModuleSettings(); ensurePlans();
+  todayMod = 'everyday';
+  session = { queue: [], idx: 0, revealed: false, doneCount: 0, active: false, module:null };
+  searchTerm = { everyday:'', business:'', tech:'' };
   await save();
   toast('Initialised — the app is back to its empty state');
   go('today');
 }
 function syncModPick(){
-  const e = document.getElementById('pick-everyday'), b = document.getElementById('pick-business');
-  if(!e||!b) return;
+  const e = document.getElementById('pick-everyday'), b = document.getElementById('pick-business'), t = document.getElementById('pick-tech');
+  if(!e||!b||!t) return;
   e.className = addModule==='everyday' ? 'sel-everyday' : '';
   b.className = addModule==='business' ? 'sel-business' : '';
+  t.className = addModule==='tech' ? 'sel-tech' : '';
 }
 async function submitWord(ev){
   ev.preventDefault();
@@ -1171,7 +1294,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
    The Lexikon browser extension talks to this page with window.postMessage:
    it sends words saved while browsing and reviews done from the toolbar, and
    receives a read-only mirror of the notebook (for its badge and quick review). */
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 const EXT = { connected: false, timer: null };
 let bootReady;
 function postToExt(msg){
@@ -1179,7 +1302,9 @@ function postToExt(msg){
 }
 function buildMirror(){
   return { app:'lexikon', version: APP_VERSION, at: new Date().toISOString(), today: todayStr(),
-    settings: Object.assign({}, settings()), plan: Object.assign({}, todayPlan()), checkins: Object.assign({}, db.checkins),
+    settings: JSON.parse(JSON.stringify(db.settings||{})),
+    plans: JSON.parse(JSON.stringify(db.plans||{})),
+    plan: Object.assign({}, todayPlan('everyday')), checkins: Object.assign({}, db.checkins),
     words: db.words.map(w=>({ id:w.id, word:w.word, phonetic:w.phonetic||'', meaning:w.meaning||'', example:w.example||'',
       source:w.source||'', group:w.group||'', chapter:chapterOf(w), module:w.module, stage:w.stage||0, next:w.next,
       intro:w.intro||'', added:w.added })) };
@@ -1212,12 +1337,12 @@ async function applyExtensionSync(m){
     res.handledGradeIds.push(g.gid);
     const w = db.words.find(x => x.id === g.id);
     if(!w || (w.stage||0) !== g.stageBefore || w.next !== g.nextBefore || !!w.intro !== !!g.introBefore || !/^\d{4}-\d{2}-\d{2}$/.test(g.date||'')){ res.gradesSkipped++; continue; }
-    if(!w.intro){ w.intro = g.date; if(g.date === t) todayPlan().introduced++; }
+    if(!w.intro){ w.intro = g.date; if(g.date === t) todayPlan(w.module).introduced++; }
     if(g.remembered){
       w.next = addDays(g.date, INTERVALS[Math.min(w.stage||0, INTERVALS.length-1)]);
       w.stage = Math.min((w.stage||0)+1, INTERVALS.length);
       w.reviews = (w.reviews||0)+1;
-      if(g.date === t) todayPlan().reviewed++;
+      if(g.date === t) todayPlan(w.module).reviewed++;
     }else{
       w.stage = Math.max(0, (w.stage||0)-2);
       w.lapses = (w.lapses||0)+1;
