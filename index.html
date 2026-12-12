@@ -387,6 +387,7 @@ function ensurePlans(){
       changed = true;
     }
   }
+  delete db.plan;
   return changed;
 }
 function todayPlan(mod){ ensurePlans(); return db.plans[mod]; }
@@ -892,11 +893,15 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDa
 
 /* ---------- rendering ---------- */
 function go(v){
-  if(v==='add' && MODULE_ORDER.includes(view)) addModule = view;
+  if(v==='add'){
+    if(view==='today' && MODULE_ORDER.includes(todayMod)) addModule = todayMod;
+    else if(MODULE_ORDER.includes(view)) addModule = view;
+  }
   view = v; session.active = false; render();
 }
 function selectToday(mod){
   todayMod = mod;
+  view = 'today';
   session.active = false;
   render();
 }
@@ -945,13 +950,18 @@ function moduleCard(m){
   const all = wordsOf(m);
   const work = todayWork(m);
   const t = todayTargets(m), pl = todayPlan(m);
-  const pct = t.reviewCap ? Math.min(100, Math.round(pl.reviewed / t.reviewCap * 100)) : 0;
+  const dueToday = work.revTake.length;
+  const dueAll = work.rev.length;
+  const doneRev = pl.reviewed, schedRev = doneRev + dueToday;
+  const doneNew = pl.introduced, schedNew = doneNew + work.newTake.length;
+  const totalSched = schedRev + schedNew;
+  const pct = totalSched ? Math.min(100, Math.round((doneRev + doneNew) / totalSched * 100)) : 0;
   return `<button class="modcard t-${m} ${m===todayMod?'active':''}" onclick="selectToday('${m}')" aria-pressed="${m===todayMod}">
     <span class="mn">${moduleLabel(m)}</span>
-    <div class="big">${work.rev.length}<small>due</small></div>
-    <div class="prog">${all.length} words · ${work.pool.length} new waiting</div>
+    <div class="big">${dueToday}<small>due today</small></div>
+    <div class="prog">${all.length} words · ${work.pool.length} new waiting${dueAll>dueToday?` · ${dueAll} due total`:''}</div>
     <div class="bar"><i style="width:${pct}%"></i></div>
-    <div class="prog">${pl.reviewed}/${t.reviewCap} reviews · ${pl.introduced}/${t.newTarget} new today</div>
+    ${all.length ? `<div class="prog">${doneRev}/${schedRev} reviews · ${doneNew}/${schedNew} new today</div>` : `<div class="prog">No words yet</div>`}
   </button>`;
 }
 
@@ -1018,6 +1028,7 @@ function renderToday(){
       <p>${sub}</p>
       ${otherBtns?`<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px">${otherBtns}</div>`:''}
       ${allDone && !checked ? '<button class="btn primary" onclick="manualCheckin()">Check in for today</button>' : ''}
+      ${!allDone && !checked ? '<div style="margin-top:4px"><span class="sortlink" onclick="manualCheckin()">Check in anyway</span></div>' : ''}
       ${checked ? more : ''}
     </div>`;
   }
@@ -1294,7 +1305,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
    The Lexikon browser extension talks to this page with window.postMessage:
    it sends words saved while browsing and reviews done from the toolbar, and
    receives a read-only mirror of the notebook (for its badge and quick review). */
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 const EXT = { connected: false, timer: null };
 let bootReady;
 function postToExt(msg){
@@ -1337,12 +1348,13 @@ async function applyExtensionSync(m){
     res.handledGradeIds.push(g.gid);
     const w = db.words.find(x => x.id === g.id);
     if(!w || (w.stage||0) !== g.stageBefore || w.next !== g.nextBefore || !!w.intro !== !!g.introBefore || !/^\d{4}-\d{2}-\d{2}$/.test(g.date||'')){ res.gradesSkipped++; continue; }
-    if(!w.intro){ w.intro = g.date; if(g.date === t) todayPlan(w.module).introduced++; }
+    const wmod = MODULE_ORDER.includes(w.module) ? w.module : 'everyday';
+    if(!w.intro){ w.intro = g.date; if(g.date === t) todayPlan(wmod).introduced++; }
     if(g.remembered){
       w.next = addDays(g.date, INTERVALS[Math.min(w.stage||0, INTERVALS.length-1)]);
       w.stage = Math.min((w.stage||0)+1, INTERVALS.length);
       w.reviews = (w.reviews||0)+1;
-      if(g.date === t) todayPlan(w.module).reviewed++;
+      if(g.date === t) todayPlan(wmod).reviewed++;
     }else{
       w.stage = Math.max(0, (w.stage||0)-2);
       w.lapses = (w.lapses||0)+1;
